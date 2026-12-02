@@ -1,10 +1,30 @@
 <script setup>
-import { onMounted, onUnmounted, ref } from 'vue';
+import { onMounted, onUnmounted, reactive, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { DArrowRight, ChatLineSquare, Document, View, Reading } from '@element-plus/icons-vue';
 import { getPopularArticleListApi, getHomeNoticeApi } from '@/api/home.js';
 
 const router = useRouter();
+
+const QUICK_BACKGROUNDS = {
+  article: 'https://tu.ltyuanfang.cn/api/fengjing.php',
+  daily: 'https://picsum.photos/1920/1080',
+};
+const quickBgLoaded = reactive({
+  article: false,
+  daily: false,
+});
+
+const preloadQuickBackground = (key, url) => {
+  const image = new Image();
+  image.onload = () => {
+    quickBgLoaded[key] = true;
+  };
+  image.onerror = () => {
+    quickBgLoaded[key] = false;
+  };
+  image.src = url;
+};
 
 // 首页公告弹窗
 const noticeVisible = ref(false);
@@ -75,6 +95,7 @@ const goDetail = (id) => {
 
 onMounted(() => {
   window.addEventListener('layoutChange', updateLayout);
+  Object.entries(QUICK_BACKGROUNDS).forEach(([key, url]) => preloadQuickBackground(key, url));
   getPopularArticleList();
   loadHomeNotice();
 });
@@ -89,7 +110,8 @@ onUnmounted(() => {
     <div class="quick-link-box">
       <div
         class="quick-btn"
-        style="background-image: url('https://tu.ltyuanfang.cn/api/fengjing.php')"
+        :class="{ 'bg-loaded': quickBgLoaded.article }"
+        :style="{ '--quick-bg': `url('${QUICK_BACKGROUNDS.article}')` }"
         @click="router.push('/article')"
       >
         <div class="line-top"></div>
@@ -104,7 +126,8 @@ onUnmounted(() => {
 
       <div
         class="quick-btn"
-        style="background-image: url('https://picsum.photos/1920/1080')"
+        :class="{ 'bg-loaded': quickBgLoaded.daily }"
+        :style="{ '--quick-bg': `url('${QUICK_BACKGROUNDS.daily}')` }"
         @click="router.push('/daily')"
       >
         <div class="line-top"></div>
@@ -287,7 +310,24 @@ onUnmounted(() => {
   position: relative;
   cursor: pointer;
   overflow: hidden;
+  background: linear-gradient(135deg, var(--primary-color), var(--card-secound-bg));
   transition: all 0.3s ease;
+}
+
+.quick-btn::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: var(--quick-bg);
+  background-size: cover;
+  background-position: center;
+  opacity: 0;
+  transition: opacity 0.65s ease;
+  z-index: 0;
+}
+
+.quick-btn.bg-loaded::before {
+  opacity: 1;
 }
 
 /* 遮罩层 */

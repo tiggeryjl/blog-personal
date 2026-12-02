@@ -119,9 +119,19 @@ const BG_IMAGES = [
 const applyRandomBg = () => {
   const container = document.querySelector('.common-layout');
   if (!container) return;
+  container.style.setProperty('--bg-opacity', '0');
   const bgUrl = BG_IMAGES[Math.floor(Math.random() * BG_IMAGES.length)];
-  container.style.setProperty('--bg-url', `url("${bgUrl}")`);
-  container.style.setProperty('--bg-opacity', '1');
+  const image = new Image();
+  image.onload = () => {
+    container.style.setProperty('--bg-url', `url("${bgUrl}")`);
+    requestAnimationFrame(() => {
+      container.style.setProperty('--bg-opacity', '1');
+    });
+  };
+  image.onerror = () => {
+    container.style.setProperty('--bg-opacity', '0');
+  };
+  image.src = bgUrl;
 };
 
 onMounted(() => {
@@ -334,10 +344,10 @@ onUnmounted(() => {
   position: relative;
   overflow: visible;
 
-  background: var(--bg-color);
+  background: linear-gradient(135deg, var(--bg-color) 0%, var(--card-secound-bg) 100%);
   background-attachment: fixed;
 
-  --bg-opacity: 1;
+  --bg-opacity: 0;
 }
 
 .common-layout::before {

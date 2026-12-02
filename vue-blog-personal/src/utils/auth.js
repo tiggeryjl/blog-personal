@@ -17,7 +17,7 @@ export const requireLogin = async (tip = '请先登录后再进行该操作') =>
   // 首次判断时可能 cookie 还没换成 token
   if (!store.sessionChecked) {
     try {
-      await store.restoreFromCookie(); // ← 见下面第 2 条，把 router 里的恢复逻辑挪到 store
+      await store.restoreFromCookie();
     } catch (e) {
       /* 未登录，忽略 */
     }
@@ -31,6 +31,26 @@ export const requireLogin = async (tip = '请先登录后再进行该操作') =>
 
 const REMEMBERED_ACCOUNT_KEY = 'rememberedAccount';
 const DEVICE_ID_KEY = 'blog_device_id';
+const DEVICE_ID_COOKIE = 'blog_device_id';
+const DEVICE_ID_MAX_AGE = 365 * 24 * 60 * 60;
+
+const readDeviceIdCookie = () => {
+  if (typeof document === 'undefined') return '';
+  const prefix = `${DEVICE_ID_COOKIE}=`;
+  const item = document.cookie
+    .split(';')
+    .map((part) => part.trim())
+    .find((part) => part.startsWith(prefix));
+  return item ? decodeURIComponent(item.slice(prefix.length)) : '';
+};
+
+const saveDeviceIdCookie = (deviceId) => {
+  if (typeof document === 'undefined') return;
+  const secure = window.location.protocol === 'https:' ? '; Secure' : '';
+  document.cookie = `${DEVICE_ID_COOKIE}=${encodeURIComponent(
+    deviceId
+  )}; Path=/; Max-Age=${DEVICE_ID_MAX_AGE}; SameSite=Lax${secure}`;
+};
 
 /**
  * 读取上次勾选"记住我"时保存的账号
@@ -58,7 +78,16 @@ export const saveRememberedAccount = (account) => {
  */
 export const getOrCreateDeviceId = () => {
   let deviceId = localStorage.getItem(DEVICE_ID_KEY);
-  if (deviceId) return deviceId;
+  if (deviceId) {
+    saveDeviceIdCookie(deviceId);
+    return deviceId;
+  }
+
+  deviceId = readDeviceIdCookie();
+  if (deviceId) {
+    localStorage.setItem(DEVICE_ID_KEY, deviceId);
+    return deviceId;
+  }
 
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     deviceId = crypto.randomUUID();
@@ -67,6 +96,7 @@ export const getOrCreateDeviceId = () => {
     deviceId = `${Date.now().toString(36)}-${randomPart}`;
   }
   localStorage.setItem(DEVICE_ID_KEY, deviceId);
+  saveDeviceIdCookie(deviceId);
   return deviceId;
 };
 
